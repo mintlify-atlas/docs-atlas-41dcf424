@@ -1,0 +1,81 @@
+---
+title: "POST /api/payments/stripe — initiate a Stripe checkout"
+description: "POST /api/payments/stripe — creates a Stripe Checkout session for a deposit or design payment. Returns a redirect URL to the Stripe-hosted checkout page."
+---
+
+Use this endpoint to start a Stripe Checkout session. You pass a payment type, the server determines the amount from environment variables, creates a hosted checkout session, and returns the session URL. Redirect the customer to that URL to complete payment.
+
+Prices default to **€120** for a session deposit and **€220** for a custom design. You can override these defaults with the `PRICE_DEPOSIT_EUR` and `PRICE_DESIGN_EUR` environment variables.
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/payments/stripe`  
+**Content-Type:** `application/json`
+
+### Body parameters
+
+<ParamField body="type" type="string" required>
+  Payment type. Accepted values: `"deposit"` or `"design"`.
+
+  - `"deposit"` — session deposit (default €120)
+  - `"design"` — custom design fee (default €220)
+</ParamField>
+
+## Response
+
+### Success — `200 OK`
+
+<ResponseField name="url" type="string" required>
+  The Stripe-hosted checkout URL. Redirect the customer to this URL to complete payment. After payment, Stripe redirects back to `NEXT_PUBLIC_SITE_URL/?payment=success` on success, or `NEXT_PUBLIC_SITE_URL/?payment=cancel` on cancellation.
+</ResponseField>
+
+```json
+{ "url": "https://checkout.stripe.com/c/pay/cs_test_..." }
+```
+
+### Error responses
+
+| Status | Condition |
+|--------|-----------|
+| `400`  | Request body could not be parsed or `type` is invalid. |
+| `500`  | Stripe session creation failed. |
+| `503`  | `STRIPE_SECRET_KEY` is not set. |
+
+## Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `STRIPE_SECRET_KEY` | Yes | Stripe secret key. |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Base URL used for success and cancel redirects. |
+| `PRICE_DEPOSIT_EUR` | No | Deposit amount in EUR. Defaults to `120`. |
+| `PRICE_DESIGN_EUR` | No | Design fee in EUR. Defaults to `220`. |
+
+<Warning>
+  Use a test key (`sk_test_...`) during development and staging. Never commit or expose your live key (`sk_live_...`). Stripe Checkout sessions created with a test key will not charge real cards.
+</Warning>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain.com/api/payments/stripe \
+  --header 'Content-Type: application/json' \
+  --data '{ "type": "deposit" }'
+```
+
+```typescript TypeScript
+const res = await fetch("/api/payments/stripe", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ type: "deposit" }),
+});
+
+const { url } = await res.json();
+// Redirect the user to the Stripe-hosted checkout page
+window.location.href = url;
+```
+
+</CodeGroup>

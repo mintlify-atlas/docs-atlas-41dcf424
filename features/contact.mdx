@@ -1,0 +1,87 @@
+---
+title: "Direct contact form and email delivery"
+description: "The contact form lets visitors send a message directly to the studio. Messages are validated server-side with Zod and delivered via Resend."
+---
+
+The contact feature gives visitors a lightweight way to reach the studio without going through the full booking flow. The `ContactForm` component posts to `/api/contact`, which validates the payload with Zod and dispatches an email through Resend. No data is written to a database — messages are delivered by email only.
+
+<Note>
+  Resend must be configured for the contact form to deliver messages. If `RESEND_API_KEY` is not set, the API route still returns a `200` response but no email is sent. Set `RESEND_API_KEY` before going live.
+</Note>
+
+## Form fields
+
+The `ContactForm` component (`components/ContactForm.tsx`) renders three fields:
+
+| Field | Input type | Required | Description |
+|---|---|---|---|
+| `name` | text | No | Sender's name |
+| `email` | email | Yes | Sender's email address |
+| `message` | textarea | Yes | The message body |
+
+The `name` field has no `required` attribute on the input and is marked optional in the `ContactRequest` type and the Zod schema. All other fields are required at both the HTML and schema level.
+
+## Client-side state
+
+The form uses the same four-state pattern as the booking form:
+
+| State | UI behaviour |
+|---|---|
+| `idle` | Submit button reads "Send Message" |
+| `submitting` | Submit button is disabled and reads "Sending..." |
+| `success` | Form resets; message reads "Message sent. We will reply soon." |
+| `error` | Error message from the API response (or a generic fallback) is displayed |
+
+## Server-side validation
+
+The API route at `app/api/contact/route.ts` parses the request body with `contactSchema` from `lib/validators.ts`. Any payload that fails validation returns a `400` response with `{ message: "Invalid contact payload." }`.
+
+```typescript
+export const contactSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().email(),
+  message: z.string().min(10),
+});
+```
+
+The `message` field must be at least 10 characters. The `email` field must pass Zod's built-in email format check.
+
+## Email delivery
+
+When `RESEND_API_KEY` is present, the route calls `sendNotificationEmail()` from `lib/email/resend.ts`. The function creates a Resend client using the API key, reads `RESEND_FROM_EMAIL` as the sender address (defaulting to `studio@akemi.tattoo`), and sends the email to `RESEND_TO_EMAIL` (also defaulting to `studio@akemi.tattoo`).
+
+```typescript
+export async function sendNotificationEmail({
+  to,
+  subject,
+  html,
+}: {
+  to: string;
+  subject: string;
+  html: string;
+}) {
+  const client = createResendClient();
+  const from = process.env.RESEND_FROM_EMAIL || "studio@akemi.tattoo";
+  await client.emails.send({ from, to, subject, html });
+}
+```
+
+The contact email subject is `"New contact message"` and the body contains the sender's email address followed by the message text.
+
+## Configuration
+
+Set the following environment variables to enable contact email delivery:
+
+| Variable | Required | Description |
+|---|---|---|
+| `RESEND_API_KEY` | Yes | API key from your Resend account |
+| `RESEND_FROM_EMAIL` | No | Sender address shown on outgoing emails (defaults to `studio@akemi.tattoo`) |
+| `RESEND_TO_EMAIL` | No | Recipient address for incoming messages (defaults to `studio@akemi.tattoo`) |
+
+<Tip>
+  `RESEND_FROM_EMAIL` must use a domain you have verified with Resend. If your domain is not verified, Resend will reject the send request. Use the default `studio@akemi.tattoo` only if that domain is verified under your account.
+</Tip>
+
+## No database persistence
+
+Unlike bookings, contact messages are not stored in Supabase. If a message is delivered, the only record is in your Resend dashboard under **Emails → Sent**. If `RESEND_API_KEY` is not set, the message is silently dropped. There is no admin UI or inbox within the application.

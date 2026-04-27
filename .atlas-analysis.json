@@ -1,0 +1,63 @@
+{
+  "projectType": "saas",
+  "projectName": "Akemi Tattoo",
+  "projectDescription": "A brutalist portfolio and booking platform for a Berlin-based tattoo artist, featuring a gallery, session booking, and integrated Stripe/PayPal payments.",
+  "theme": "willow",
+  "primaryColor": "#0A0A0A",
+  "lightColor": "#F5F5F5",
+  "darkColor": "#0A0A0A",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": ["introduction", "quickstart", "environment-variables"]
+          },
+          {
+            "group": "Features",
+            "pages": ["features/gallery", "features/booking", "features/payments", "features/contact"]
+          },
+          {
+            "group": "Database",
+            "pages": ["database/schema", "database/supabase-setup"]
+          },
+          {
+            "group": "Deployment",
+            "pages": ["deployment/vercel", "deployment/self-hosting"]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Endpoints",
+            "pages": ["api/bookings", "api/contact", "api/payments-stripe", "api/payments-paypal"]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Brutalist-styled portfolio gallery backed by Supabase with graceful fallback",
+    "Session booking form with server-side validation via Zod and Supabase persistence",
+    "Dual payment processing via Stripe and PayPal for deposits and custom design fees",
+    "Email notifications for new bookings via Resend",
+    "Next.js App Router with server components and API routes",
+    "Row-level security on Supabase tables for safe public read access"
+  ],
+  "publicApiSurface": [
+    "POST /api/bookings — create a booking request",
+    "POST /api/contact — send a contact message",
+    "POST /api/payments/stripe — initiate a Stripe payment session",
+    "POST /api/payments/paypal — initiate a PayPal payment",
+    "getTattooGallery() — fetch tattoos from Supabase with fallback",
+    "bookingSchema — Zod validation schema for booking requests",
+    "contactSchema — Zod validation schema for contact messages",
+    "Tattoo type — id, title, description, style, image_url, created_at",
+    "BookingRequest type — name, email, preferredDate, placement, description",
+    "ContactRequest type — name?, email, message"
+  ]
+}

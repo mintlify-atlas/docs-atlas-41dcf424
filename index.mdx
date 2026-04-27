@@ -1,133 +1,46 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
-icon: 'star'
+title: "Akemi Tattoo: Brutalist portfolio and booking platform"
+description: "Akemi Tattoo is a Next.js portfolio and booking platform for a Berlin-based tattoo artist. Accept session bookings and payment deposits via Stripe or PayPal."
 ---
 
-## Setting up
+Akemi Tattoo is a full-stack portfolio and booking platform built for a Berlin-based tattoo artist working at the intersection of ignorant linework, fine-line precision, and surreal anatomy. This documentation covers everything you need to self-host, configure, and run the platform — from setting up Supabase to deploying on Vercel with live payment credentials.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Quickstart" icon="rocket" href="/quickstart">
+    Get the platform running locally in under five minutes.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Environment variables" icon="key" href="/environment-variables">
+    Configure Supabase, Stripe, PayPal, and Resend credentials.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Gallery" icon="images" href="/features/gallery">
+    Populate and manage the tattoo portfolio gallery.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Booking" icon="calendar" href="/features/booking">
+    Understand how session booking requests are collected and stored.
   </Card>
-</Columns>
+  <Card title="Payments" icon="credit-card" href="/features/payments">
+    Accept deposits and custom design fees via Stripe and PayPal.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api/bookings">
+    Explore the REST endpoints that power bookings, contact, and payments.
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## How it works
 
-Everything you need to create world-class documentation.
+Akemi Tattoo is built on **Next.js App Router** with server components, API routes, and **Supabase** as the backend database. The gallery is fetched server-side from Supabase and falls back gracefully to static data when credentials are absent. Booking requests are validated with **Zod**, persisted in Supabase, and trigger an email notification via **Resend**. Payment deposits are handled through **Stripe** and **PayPal**.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
-
-## Make your content agent ready
-
-Make your docs work for humans and AI agents alike.
-
-<Columns cols={2}>
-  <Card
-    title="Prompt component"
-    icon="robot"
-    href="/agent-ready/prompt"
-  >
-    Embed shareable AI prompts readers can copy or open in Cursor.
-  </Card>
-  <Card
-    title="Visibility"
-    icon="eye"
-    href="/agent-ready/visibility"
-  >
-    Show different content to humans and agents reading your docs.
-  </Card>
-  <Card
-    title="Contextual menu"
-    icon="bolt"
-    href="/agent-ready/contextual"
-  >
-    Give readers one-click access to Claude, ChatGPT, Cursor, and more.
-  </Card>
-  <Card
-    title="AI coding tools"
-    icon="wand-magic-sparkles"
-    href="/ai-tools/claude-code"
-  >
-    Set up Claude Code, Cursor, or Windsurf with Mintlify's skill.
-  </Card>
-</Columns>
-
-## Need inspiration?
-
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+<Steps>
+  <Step title="Clone and install">
+    Clone the repository and run `npm install` to install all dependencies.
+  </Step>
+  <Step title="Configure environment">
+    Copy `.env.example` to `.env.local` and fill in your Supabase, Stripe, PayPal, and Resend credentials.
+  </Step>
+  <Step title="Set up the database">
+    Run `supabase/schema.sql` in your Supabase project's SQL editor to create the `tattoos` and `bookings` tables.
+  </Step>
+  <Step title="Deploy">
+    Deploy to Vercel by adding the same environment variables in your project settings and pushing to your main branch.
+  </Step>
+</Steps>

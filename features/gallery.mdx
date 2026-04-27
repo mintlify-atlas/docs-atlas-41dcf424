@@ -1,0 +1,72 @@
+---
+title: "Manage the tattoo portfolio gallery"
+description: "The gallery fetches tattoo entries from Supabase and renders them server-side. Learn how to add pieces and understand the Tattoo data model."
+---
+
+The gallery page renders tattoo portfolio pieces server-side by fetching from a Supabase `tattoos` table, sorted by `created_at` descending. The `GalleryGrid` component receives a typed array and renders a masonry-inspired three-column layout. When the table is empty, a plain text prompt guides you to add entries.
+
+## How the gallery works
+
+The `getTattooGallery()` function in `lib/data/tattoos.ts` creates a Supabase public client and queries the `tattoos` table:
+
+```typescript
+const { data, error } = await client
+  .from("tattoos")
+  .select("id,title,description,style,image_url,created_at")
+  .order("created_at", { ascending: false });
+```
+
+Because this runs inside a Next.js Server Component, no data-fetching JavaScript is shipped to the browser.
+
+<Note>
+  If Supabase is not configured — either because `NEXT_PUBLIC_SUPABASE_URL` or `NEXT_PUBLIC_SUPABASE_ANON_KEY` is missing, or because the client throws for any reason — the gallery silently falls back to the static `FALLBACK_TATTOOS` array defined in `lib/data/fallback.ts`. The three fallback entries ("Anatomy Study", "Iron Bloom", "Terminal Dream") let you preview the layout without a live database.
+</Note>
+
+## The `Tattoo` type
+
+Each row returned from the `tattoos` table maps to the following TypeScript type defined in `types/index.ts`:
+
+```typescript
+export type Tattoo = {
+  id: string;
+  title: string;
+  description: string | null;
+  style: string;
+  image_url: string;
+  created_at: string;
+};
+```
+
+The `description` field is the only nullable column; all other fields are required. The `GalleryGrid` component renders `description` conditionally and omits the element when the value is `null`.
+
+## Fallback data
+
+The fallback array lives in `lib/data/fallback.ts` and contains three entries that cover the three style categories used in the project:
+
+| Title | Style |
+|---|---|
+| Anatomy Study | Fine Line / Dotwork |
+| Iron Bloom | Blackwork |
+| Terminal Dream | Ignorant / Concept |
+
+You can edit this file to change what visitors see before Supabase is connected. Keep the structure consistent with the `Tattoo` type above.
+
+## Adding a new tattoo
+
+Insert a row directly into the `tattoos` table from the Supabase dashboard (**Table Editor → tattoos → Insert row**) or by running SQL in the **SQL Editor**:
+
+```sql
+INSERT INTO tattoos (title, description, style, image_url)
+VALUES (
+  'Spine Ritual',
+  'Seven-needle single-pass down the lumbar.',
+  'Fine Line / Dotwork',
+  'https://example.com/images/spine-ritual.jpg'
+);
+```
+
+The `id` and `created_at` columns are generated automatically by Supabase (`uuid_generate_v4()` and `now()` respectively). The new piece appears at the top of the gallery on the next page load because results are sorted by `created_at` descending.
+
+## Row-level security
+
+The `tattoos` table uses a public read RLS policy so that the Supabase public client can fetch rows without authentication. Write operations — inserts, updates, and deletes — require the service role key or direct dashboard access. Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser.

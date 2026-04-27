@@ -1,0 +1,82 @@
+---
+title: "POST /api/payments/paypal — initiate a PayPal order"
+description: "POST /api/payments/paypal — creates a PayPal CAPTURE order for a deposit or design fee. Returns the PayPal order ID. Requires PayPal app credentials."
+---
+
+Use this endpoint to create a PayPal order. You pass a payment type, the server calculates the amount from environment variables, creates a `CAPTURE` order via the PayPal Orders API, and returns the order ID. Use the order ID with the PayPal JS SDK on the client to show the PayPal button and complete the transaction.
+
+Prices default to **€120** for a session deposit and **€220** for a custom design. You can override these defaults with the `PRICE_DEPOSIT_EUR` and `PRICE_DESIGN_EUR` environment variables.
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/payments/paypal`  
+**Content-Type:** `application/json`
+
+### Body parameters
+
+<ParamField body="type" type="string" required>
+  Payment type. Accepted values: `"deposit"` or `"design"`.
+
+  - `"deposit"` — session deposit (default €120)
+  - `"design"` — custom design fee (default €220)
+</ParamField>
+
+## Response
+
+### Success — `200 OK`
+
+<ResponseField name="id" type="string" required>
+  The PayPal order ID (e.g. `"5O190127TN364715T"`). Pass this to the PayPal JS SDK to render the payment button and capture the order. On approval, PayPal redirects to `NEXT_PUBLIC_SITE_URL/?payment=success`; on cancellation it redirects to `NEXT_PUBLIC_SITE_URL/?payment=cancel`.
+</ResponseField>
+
+```json
+{ "id": "5O190127TN364715T" }
+```
+
+### Error responses
+
+| Status | Condition |
+|--------|-----------|
+| `400`  | Request body could not be parsed or `type` is invalid. |
+| `500`  | PayPal order creation failed. |
+| `503`  | `PAYPAL_CLIENT_ID` or `PAYPAL_CLIENT_SECRET` is not set. |
+
+## Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `PAYPAL_CLIENT_ID` | Yes | PayPal application client ID. |
+| `PAYPAL_CLIENT_SECRET` | Yes | PayPal application client secret. |
+| `PAYPAL_ENV` | No | Set to `"live"` for production. Any other value (or omitted) uses the sandbox. |
+| `NEXT_PUBLIC_SITE_URL` | Yes | Base URL used for return and cancel redirects. |
+| `PRICE_DEPOSIT_EUR` | No | Deposit amount in EUR. Defaults to `120`. |
+| `PRICE_DESIGN_EUR` | No | Design fee in EUR. Defaults to `220`. |
+
+<Tip>
+  Set `PAYPAL_ENV=sandbox` (or leave it unset) while developing and testing. The sandbox environment uses PayPal test accounts and does not process real payments.
+</Tip>
+
+## Example
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain.com/api/payments/paypal \
+  --header 'Content-Type: application/json' \
+  --data '{ "type": "design" }'
+```
+
+```typescript TypeScript
+const res = await fetch("/api/payments/paypal", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ type: "design" }),
+});
+
+const { id } = await res.json();
+// Pass `id` to the PayPal JS SDK to render the payment button
+```
+
+</CodeGroup>

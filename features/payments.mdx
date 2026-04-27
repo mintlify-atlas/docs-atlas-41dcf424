@@ -1,0 +1,124 @@
+---
+title: "Collect deposits and payments via Stripe and PayPal"
+description: "Akemi Tattoo integrates both Stripe and PayPal for session deposits and custom design fees. Learn about the pricing tiers and how to enable live payments."
+---
+
+The payments feature lets clients pay a session deposit or a custom design fee before their appointment. The `PaymentButtons` component provides buttons for both Stripe and PayPal on the same page. Each provider has its own API route that creates a checkout session or order and returns a redirect URL or order ID to the client.
+
+<Warning>
+  Payments only work when live credentials are set. During development and staging, always use Stripe test keys and the PayPal sandbox environment. Never commit real credentials to version control.
+</Warning>
+
+## Pricing tiers
+
+The `PriceCards` component (`components/PriceCards.tsx`) displays the three service tiers. The deposit and design amounts are also used by the payment API routes and can be overridden with environment variables.
+
+<CardGroup cols={3}>
+  <Card title="Session Deposit" icon="calendar">
+    Secures your booking slot. Non-refundable.
+
+    **€120**
+  </Card>
+  <Card title="Custom Design" icon="pen-nib">
+    Standalone design package with two revisions.
+
+    **€220**
+  </Card>
+  <Card title="Full Day" icon="clock">
+    Large scale pieces, 6–7 hours of work.
+
+    **€650**
+  </Card>
+</CardGroup>
+
+The deposit (`€120`) and design (`€220`) amounts feed directly into the Stripe and PayPal API routes. You can override them without redeploying by setting `PRICE_DEPOSIT_EUR` and `PRICE_DESIGN_EUR` in your environment. The Full Day tier is informational — it has no payment button in the current implementation.
+
+## Payment type routing
+
+The `PaymentButtons` component sends a `type` field with each request — either `"deposit"` or `"design"`. Both API routes use the same logic to select the right amount:
+
+```typescript
+const amount =
+  type === "design"
+    ? Number(process.env.PRICE_DESIGN_EUR || 220)
+    : Number(process.env.PRICE_DEPOSIT_EUR || 120);
+```
+
+## Provider setup
+
+<Tabs>
+  <Tab title="Stripe">
+    The Stripe integration uses `createStripeClient()` from `lib/payments/stripe.ts`, which initialises the official `stripe` Node.js SDK against API version `2024-06-20`.
+
+    ```typescript
+    export function createStripeClient() {
+      const key = process.env.STRIPE_SECRET_KEY;
+      if (!key) {
+        throw new Error("STRIPE_SECRET_KEY is missing.");
+      }
+      return new Stripe(key, { apiVersion: "2024-06-20" });
+    }
+    ```
+
+    When a client clicks **Pay Deposit with Stripe** or **Pay Design with Stripe**, the browser POSTs to `/api/payments/stripe`. The route creates a Checkout Session in `payment` mode with a single line item and redirects the client to the hosted Stripe payment page.
+
+    On success, Stripe redirects to `NEXT_PUBLIC_SITE_URL/?payment=success`. On cancellation, it redirects to `NEXT_PUBLIC_SITE_URL/?payment=cancel`.
+
+    **Required environment variables:**
+
+    | Variable | Description |
+    |---|---|
+    | `STRIPE_SECRET_KEY` | Secret key from your Stripe dashboard (`sk_live_…` or `sk_test_…`) |
+    | `NEXT_PUBLIC_SITE_URL` | Absolute URL of your deployment, used for redirect URLs |
+
+    To test locally, use a `sk_test_…` key. Run `stripe listen --forward-to localhost:3000/api/payments/stripe` to receive webhook events during development (webhooks are not implemented yet but may be needed for fulfilment logic).
+  </Tab>
+  <Tab title="PayPal">
+    The PayPal integration uses `createPayPalClient()` from `lib/payments/paypal.ts`, which initialises the `@paypal/paypal-server-sdk` client. The environment is selected based on the `PAYPAL_ENV` variable.
+
+    ```typescript
+    export function createPayPalClient() {
+      const clientId = process.env.PAYPAL_CLIENT_ID;
+      const clientSecret = process.env.PAYPAL_CLIENT_SECRET;
+      if (!clientId || !clientSecret) {
+        throw new Error("PayPal credentials are missing.");
+      }
+      const environment =
+        process.env.PAYPAL_ENV === "live"
+          ? Environment.Production
+          : Environment.Sandbox;
+      return new Client({
+        environment,
+        clientCredentialsAuthCredentials: {
+          oAuthClientId: clientId,
+          oAuthClientSecret: clientSecret,
+        },
+      });
+    }
+    ```
+
+    When a client clicks **Pay Deposit with PayPal** or **Pay Design with PayPal**, the browser POSTs to `/api/payments/paypal`. The route creates a PayPal order with `CAPTURE` intent using `OrdersController` and returns the order ID to the client. The client-side component displays the order ID as a confirmation that the order was created.
+
+    On approval, PayPal redirects to `NEXT_PUBLIC_SITE_URL/?payment=success`. On cancellation, it redirects to `NEXT_PUBLIC_SITE_URL/?payment=cancel`.
+
+    **Required environment variables:**
+
+    | Variable | Description |
+    |---|---|
+    | `PAYPAL_CLIENT_ID` | Client ID from your PayPal app |
+    | `PAYPAL_CLIENT_SECRET` | Client secret from your PayPal app |
+    | `PAYPAL_ENV` | Set to `"live"` for production; any other value uses the sandbox |
+    | `NEXT_PUBLIC_SITE_URL` | Absolute URL of your deployment, used for redirect URLs |
+
+    To test locally, leave `PAYPAL_ENV` unset or set it to `"sandbox"` and use sandbox credentials from the [PayPal Developer Dashboard](https://developer.paypal.com/dashboard/).
+  </Tab>
+</Tabs>
+
+## Optional price overrides
+
+Both API routes read the deposit and design amounts from environment variables at runtime, so you can adjust prices without a code change:
+
+| Variable | Default | Description |
+|---|---|---|
+| `PRICE_DEPOSIT_EUR` | `120` | Session deposit amount in euros |
+| `PRICE_DESIGN_EUR` | `220` | Custom design fee in euros |

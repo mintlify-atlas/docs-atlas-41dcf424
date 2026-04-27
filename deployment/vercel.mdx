@@ -1,0 +1,95 @@
+---
+title: "Deploy Akemi Tattoo to Vercel"
+description: "Deploy Akemi Tattoo to Vercel by connecting your repository and configuring environment variables for Supabase, Stripe, PayPal, and Resend."
+---
+
+Vercel is the recommended deployment target for Akemi Tattoo. Because the project uses Next.js 16 with the App Router, Vercel auto-detects the framework, runs `npm run build`, and handles server-side rendering, API routes, and static assets without any additional configuration. You can go from a fresh repository to a live URL in a few minutes.
+
+## Why Vercel
+
+Next.js is developed by Vercel, so the platform has first-class support for every App Router feature Akemi Tattoo uses: server components, route handlers for the Stripe and PayPal payment flows, and server actions for booking submissions. Edge caching and preview deployments come included on every plan.
+
+## Deploy to Vercel
+
+<Steps>
+  <Step title="Push the repository to GitHub">
+    If you are starting from scratch, fork or clone [Omanaite/Agitprop](https://github.com/Omanaite/Agitprop) and push it to a GitHub repository under your account.
+
+    ```bash
+    git clone https://github.com/Omanaite/Agitprop.git
+    cd Agitprop
+    git remote set-url origin https://github.com/YOUR_USERNAME/YOUR_REPO.git
+    git push -u origin main
+    ```
+
+    Vercel can also import from GitLab and Bitbucket if you prefer those hosts.
+  </Step>
+
+  <Step title="Import the project in the Vercel dashboard">
+    Open [vercel.com/new](https://vercel.com/new) and click **Add New → Project**. Select your repository from the list. Vercel detects Next.js automatically and pre-fills the build settings — leave them unchanged.
+
+    - **Framework preset**: Next.js (auto-detected)
+    - **Build command**: `npm run build` (auto-detected)
+    - **Output directory**: `.next` (auto-detected)
+    - **Install command**: `npm install` (auto-detected)
+  </Step>
+
+  <Step title="Add environment variables">
+    Before clicking **Deploy**, expand the **Environment Variables** section and add the variables your project needs.
+
+    **Required — the site does not start without these:**
+
+    | Variable | Description |
+    |---|---|
+    | `NEXT_PUBLIC_SUPABASE_URL` | Your Supabase project URL |
+    | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase anonymous (public) key |
+    | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-only) |
+
+    **Optional — email notifications:**
+
+    | Variable | Description |
+    |---|---|
+    | `RESEND_API_KEY` | Resend API key |
+    | `RESEND_FROM_EMAIL` | Sender address (e.g. `hello@yourdomain.com`) |
+    | `RESEND_TO_EMAIL` | Recipient address for booking notifications |
+
+    **Optional — Stripe card payments:**
+
+    | Variable | Description |
+    |---|---|
+    | `STRIPE_SECRET_KEY` | Stripe secret key (`sk_live_…` or `sk_test_…`) |
+    | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (`pk_live_…` or `pk_test_…`) |
+
+    **Optional — PayPal payments:**
+
+    | Variable | Description |
+    |---|---|
+    | `PAYPAL_CLIENT_ID` | PayPal app client ID |
+    | `PAYPAL_CLIENT_SECRET` | PayPal app client secret |
+    | `PAYPAL_ENV` | `sandbox` for testing, `live` for production |
+
+    <Note>
+      Only the three Supabase variables are required. Resend, Stripe, and PayPal are entirely optional — the site runs without them, but email notifications and payment deposits will not function until you supply those credentials.
+    </Note>
+  </Step>
+
+  <Step title="Deploy">
+    Click **Deploy**. Vercel clones the repository, installs dependencies, and runs `npm run build`. The build typically completes in under two minutes. When it finishes, Vercel provides a `.vercel.app` URL for your project.
+  </Step>
+
+  <Step title="Verify the deployment">
+    Open your deployment URL and confirm the following:
+
+    1. The gallery loads — either live data from Supabase or the static fallback images.
+    2. The booking form renders and submits without errors.
+    3. If you configured Stripe or PayPal, open the booking page and verify the payment buttons appear.
+
+    Check the **Functions** tab in the Vercel dashboard for any runtime errors in the API routes.
+  </Step>
+</Steps>
+
+## Using preview deployments for payment testing
+
+<Tip>
+  Every pull request on a connected repository gets its own Vercel preview deployment. Add your Stripe test keys (`sk_test_…`, `pk_test_…`) and `PAYPAL_ENV=sandbox` to the **Preview** environment in Vercel's project settings. This lets you test the full payment sandbox flow on every branch without touching your production credentials.
+</Tip>

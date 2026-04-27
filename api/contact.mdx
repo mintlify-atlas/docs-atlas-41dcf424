@@ -1,0 +1,92 @@
+---
+title: "POST /api/contact — send a contact message"
+description: "POST /api/contact — validates a contact message with Zod and delivers it via Resend email. Accepts optional name, required email and message fields."
+---
+
+Use this endpoint to send a general enquiry to the studio. The server validates the payload with Zod and, if `RESEND_API_KEY` is set, delivers the message as an email via Resend. Contact messages are not stored in Supabase.
+
+<Note>
+  This endpoint performs email delivery only. If you need to persist a session request, use [POST /api/bookings](/api/bookings) instead.
+</Note>
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/contact`  
+**Content-Type:** `application/json`
+
+### Body parameters
+
+<ParamField body="name" type="string">
+  Name of the sender. Optional — the field may be omitted entirely.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Reply-to email address. Must be a valid email format.
+</ParamField>
+
+<ParamField body="message" type="string" required>
+  The message body. Minimum 10 characters.
+</ParamField>
+
+## Response
+
+### Success — `200 OK`
+
+<ResponseField name="ok" type="boolean" required>
+  Always `true` when the request passed validation.
+</ResponseField>
+
+```json
+{ "ok": true }
+```
+
+<Note>
+  The endpoint returns `{ ok: true }` regardless of whether `RESEND_API_KEY` is configured. If the key is absent, the email step is skipped silently — no error is returned to the caller.
+</Note>
+
+### Error responses
+
+| Status | Condition |
+|--------|-----------|
+| `400`  | Payload failed Zod validation — invalid email format or `message` too short. |
+
+<Warning>
+  There is no `503` guard on this endpoint for a missing Resend key. The endpoint will return `200` even when email delivery is skipped. If reliable delivery confirmation matters, verify that `RESEND_API_KEY` is set in your environment before relying on this endpoint in production.
+</Warning>
+
+## Examples
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain.com/api/contact \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Lea Hoffmann",
+    "email": "lea@example.com",
+    "message": "Hi, I would love to know more about your flash day events."
+  }'
+```
+
+```typescript TypeScript
+import type { ContactRequest } from "@/types";
+
+const body: ContactRequest = {
+  name: "Lea Hoffmann",
+  email: "lea@example.com",
+  message: "Hi, I would love to know more about your flash day events.",
+};
+
+const res = await fetch("/api/contact", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const data = await res.json();
+// { ok: true }
+```
+
+</CodeGroup>

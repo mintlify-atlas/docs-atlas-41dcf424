@@ -1,0 +1,144 @@
+---
+title: "Set up Supabase for Akemi Tattoo"
+description: "Learn how to create a Supabase project, run the schema migration, configure row-level security, and connect the app using your project credentials."
+---
+
+Akemi Tattoo uses Supabase as its database backend. This guide walks you through creating a project, applying the schema, and wiring up the three environment variables the app needs to connect.
+
+**Prerequisites:** a free [Supabase](https://supabase.com) account.
+
+## Setup steps
+
+<Steps>
+  <Step title="Create a new Supabase project">
+    Log in to the [Supabase dashboard](https://supabase.com/dashboard) and click **New project**. Give the project a name (e.g. `akemi-tattoo`), choose a region close to your users, and set a strong database password. Wait for provisioning to complete — this takes about a minute.
+  </Step>
+
+  <Step title="Run the schema migration">
+    Open the **SQL editor** from the left sidebar and paste in the full contents of `supabase/schema.sql`. Click **Run** to create both tables, enable row-level security, and apply the access policies.
+
+    ```sql
+    -- Schema for tattoo portfolio data.
+    create table if not exists tattoos (
+      id uuid primary key default gen_random_uuid(),
+      title text not null,
+      description text,
+      style text not null,
+      image_url text not null,
+      created_at timestamptz not null default now()
+    );
+
+    create table if not exists bookings (
+      id uuid primary key default gen_random_uuid(),
+      name text not null,
+      email text not null,
+      preferred_date date not null,
+      placement text not null,
+      description text not null,
+      status text not null default 'pending',
+      created_at timestamptz not null default now()
+    );
+
+    -- Enable RLS for public safety.
+    alter table tattoos enable row level security;
+    alter table bookings enable row level security;
+
+    -- Public read access for tattoos.
+    create policy "Public read tattoos" on tattoos
+      for select using (true);
+
+    -- Booking inserts via server only (service role key).
+    create policy "Service role insert bookings" on bookings
+      for insert to authenticated
+      with check (true);
+    ```
+
+    After running the script, confirm that both `tattoos` and `bookings` appear in the **Table Editor**.
+  </Step>
+
+  <Step title="Copy your project credentials">
+    Go to **Settings → API** in your Supabase project. You need three values:
+
+    - **Project URL** — listed under *Project URL*.
+    - **Anon / public key** — listed under *Project API keys* as `anon public`.
+    - **Service role key** — listed under *Project API keys* as `service_role`. Click the eye icon to reveal it.
+
+    Keep this page open while you set your environment variables in the next step.
+  </Step>
+
+  <Step title="Set environment variables">
+    Add the following variables to your `.env.local` file (for local development) or to your hosting provider's environment configuration:
+
+    ```bash
+    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+    ```
+
+    <Warning>
+      `SUPABASE_SERVICE_ROLE_KEY` bypasses all row-level security policies. Never expose it in client-side code or commit it to version control. It must only be used in server-side API routes.
+    </Warning>
+  </Step>
+</Steps>
+
+## How the app connects
+
+The app exposes two Supabase client factories in `lib/supabase/`.
+
+**`createSupabasePublicClient()`** — defined in `lib/supabase/public.ts`, this uses `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to create a read-only client. It is used server-side in Next.js Server Components to fetch tattoo rows for the gallery. Because the anon key is restricted by RLS, this client can only read from `tattoos`.
+
+```typescript
+import { createSupabasePublicClient } from "@/lib/supabase/public";
+
+const supabase = createSupabasePublicClient();
+const { data } = await supabase.from("tattoos").select("*");
+```
+
+**`createSupabaseServerClient()`** — defined in `lib/supabase/server.ts`, this uses `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to create a privileged client. It is used in the booking API route to insert rows into `bookings`, an operation that requires the `authenticated` role enforced by the RLS policy.
+
+```typescript
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const supabase = createSupabaseServerClient();
+await supabase.from("bookings").insert({ ... });
+```
+
+Both clients set `auth: { persistSession: false }` since session state is not needed in server-side contexts.
+
+## Adding tattoos
+
+You manage gallery content directly in Supabase — there is no admin UI in the app itself. To add a new piece, use one of these two approaches.
+
+**Table Editor:** open the `tattoos` table in the Supabase dashboard, click **Insert row**, and fill in `title`, `style`, `image_url`, and optionally `description`.
+
+**SQL editor:**
+
+```sql
+insert into tattoos (title, style, image_url, description)
+values (
+  'Serpent sleeve',
+  'blackwork',
+  'https://your-storage-url/serpent-sleeve.jpg',
+  'Full sleeve featuring an entwined serpent motif.'
+);
+```
+
+<Tip>
+  Host tattoo images on Supabase Storage or any CDN. Store the public URL in `image_url`. Supabase Storage buckets work well here — set the bucket to public and copy the object URL after upload.
+</Tip>
+
+## Viewing and managing bookings
+
+All booking submissions are stored in the `bookings` table. To review them, open the **Table Editor** and select `bookings`. Each row includes the client's name, email, preferred date, placement description, and a `status` field that starts as `pending`.
+
+You can update `status` directly in the Table Editor (e.g. change it to `confirmed` or `declined`) or via SQL:
+
+```sql
+update bookings
+set status = 'confirmed'
+where id = 'your-booking-uuid';
+```
+
+<Note>
+  There is no in-app bookings management interface. All status updates happen through the Supabase dashboard.
+</Note>

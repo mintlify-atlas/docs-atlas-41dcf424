@@ -1,0 +1,199 @@
+---
+title: "Configure environment variables for Akemi Tattoo"
+description: "A complete reference for every environment variable used by Akemi Tattoo, covering Supabase, Stripe, PayPal, and Resend configuration."
+---
+
+Akemi Tattoo reads its configuration from environment variables at runtime. Copy `.env.example` to `.env.local` and fill in the values for the services you want to enable. Only the Supabase variables are required for the core booking and gallery features — Resend, Stripe, and PayPal are all optional.
+
+## Supabase
+
+Supabase is required for the tattoo gallery and booking form. Without these variables, the gallery falls back to static data and booking submissions will fail.
+
+<ParamField path="NEXT_PUBLIC_SUPABASE_URL" type="string" required>
+  The base URL of your Supabase project. Found under **Project Settings → API**
+  in the Supabase dashboard.
+
+  ```
+  NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+  ```
+</ParamField>
+
+<ParamField path="NEXT_PUBLIC_SUPABASE_ANON_KEY" type="string" required>
+  The public anonymous key for client-side database reads. This key is safe to
+  expose in the browser because Row Level Security policies on the `tattoos`
+  table restrict it to read-only access.
+
+  ```
+  NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+  ```
+</ParamField>
+
+<ParamField path="SUPABASE_SERVICE_ROLE_KEY" type="string" required>
+  The server-only service role key used by API routes to insert booking records.
+  This key bypasses Row Level Security and must never be exposed to the browser.
+
+  ```
+  SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+  ```
+</ParamField>
+
+<Warning>
+  `SUPABASE_SERVICE_ROLE_KEY` must only be used in server-side code (API routes
+  and Server Components). Never pass it to the client or prefix it with
+  `NEXT_PUBLIC_`. Exposing this key grants full read/write access to your
+  database, bypassing all Row Level Security policies.
+</Warning>
+
+## Resend
+
+Resend delivers booking confirmation emails. All three variables must be set together for email sending to work.
+
+<ParamField path="RESEND_API_KEY" type="string">
+  Your Resend API key. Obtain one from the [Resend dashboard](https://resend.com).
+
+  ```
+  RESEND_API_KEY=re_your_api_key_here
+  ```
+</ParamField>
+
+<ParamField path="RESEND_FROM_EMAIL" type="string">
+  The sender address shown on outgoing emails. Must be a domain you have
+  verified in Resend.
+
+  ```
+  RESEND_FROM_EMAIL=hello@yourdomain.com
+  ```
+</ParamField>
+
+<ParamField path="RESEND_TO_EMAIL" type="string" default="studio@akemi.tattoo">
+  The recipient address for booking notification emails — typically the studio
+  inbox. Defaults to `studio@akemi.tattoo` if not set.
+
+  ```
+  RESEND_TO_EMAIL=studio@akemi.tattoo
+  ```
+</ParamField>
+
+## Stripe
+
+Stripe handles card payment deposits. Both variables must be set for the Stripe checkout flow to activate.
+
+<ParamField path="STRIPE_SECRET_KEY" type="string">
+  The server-side secret key used by API routes to create payment intents. Keep
+  this server-only — never prefix it with `NEXT_PUBLIC_`.
+
+  ```
+  STRIPE_SECRET_KEY=sk_live_...
+  ```
+</ParamField>
+
+<ParamField path="NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY" type="string">
+  The client-side publishable key used to initialise Stripe.js in the browser.
+  This key is safe to expose publicly.
+
+  ```
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_...
+  ```
+</ParamField>
+
+<Tip>
+  Use `sk_test_...` and `pk_test_...` keys during development to process test
+  payments without real charges.
+</Tip>
+
+## PayPal
+
+PayPal handles PayPal payment deposits. All three variables must be set for PayPal checkout to activate.
+
+<ParamField path="PAYPAL_CLIENT_ID" type="string">
+  The client ID for your PayPal REST app. Obtain this from the
+  [PayPal Developer Dashboard](https://developer.paypal.com).
+
+  ```
+  PAYPAL_CLIENT_ID=AaBbCcDdEeFf...
+  ```
+</ParamField>
+
+<ParamField path="PAYPAL_CLIENT_SECRET" type="string">
+  The secret for your PayPal REST app. Used server-side only to authenticate
+  API requests.
+
+  ```
+  PAYPAL_CLIENT_SECRET=EeFfGgHhIiJj...
+  ```
+</ParamField>
+
+<ParamField path="PAYPAL_ENV" type="string" default="sandbox">
+  The PayPal environment. Set to `sandbox` during development and `live` when
+  accepting real payments.
+
+  ```
+  PAYPAL_ENV=sandbox
+  ```
+
+  Accepted values: `sandbox`, `live`.
+</ParamField>
+
+## Payment redirect URL
+
+Both the Stripe and PayPal routes use `NEXT_PUBLIC_SITE_URL` to build the success and cancel redirect URLs after checkout.
+
+<ParamField path="NEXT_PUBLIC_SITE_URL" type="string">
+  The absolute base URL of your deployment (no trailing slash). Used to construct payment redirect URLs.
+
+  ```
+  NEXT_PUBLIC_SITE_URL=https://yourdomain.com
+  ```
+
+  Set this to `http://localhost:3000` for local development.
+</ParamField>
+
+## Price overrides
+
+The Stripe and PayPal routes default to **€120** for deposits and **€220** for design fees. You can override these at runtime without a code change.
+
+<ParamField path="PRICE_DEPOSIT_EUR" type="number" default="120">
+  Session deposit amount in euros. Overrides the default of `120`.
+
+  ```
+  PRICE_DEPOSIT_EUR=150
+  ```
+</ParamField>
+
+<ParamField path="PRICE_DESIGN_EUR" type="number" default="220">
+  Custom design fee in euros. Overrides the default of `220`.
+
+  ```
+  PRICE_DESIGN_EUR=250
+  ```
+</ParamField>
+
+## Complete `.env.local` template
+
+```bash
+# Supabase (required)
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+
+# Resend (optional)
+RESEND_API_KEY=
+RESEND_FROM_EMAIL=
+RESEND_TO_EMAIL=
+
+# Stripe (optional)
+STRIPE_SECRET_KEY=
+NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=
+
+# PayPal (optional)
+PAYPAL_CLIENT_ID=
+PAYPAL_CLIENT_SECRET=
+PAYPAL_ENV=sandbox
+
+# Payments — shared
+NEXT_PUBLIC_SITE_URL=https://yourdomain.com
+
+# Price overrides (optional)
+PRICE_DEPOSIT_EUR=120
+PRICE_DESIGN_EUR=220
+```

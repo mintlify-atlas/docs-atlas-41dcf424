@@ -1,0 +1,222 @@
+---
+title: "Self-host Akemi Tattoo on a Node.js server"
+description: "Run Akemi Tattoo on any Node.js server by building the Next.js application, configuring environment variables, and starting the production server."
+---
+
+You can run Akemi Tattoo on any server that supports Node.js — a VPS, a dedicated machine, or any cloud provider that gives you a terminal. The production build is a standard Next.js output that starts with `npm start` and listens on port 3000. You then put a reverse proxy in front of it to handle TLS and serve traffic on ports 80 and 443.
+
+## Prerequisites
+
+- **Node.js 18 or later** — Next.js 16 requires Node.js 18.18 or later. Check your version with `node -v`.
+- **npm** — included with Node.js.
+- A Linux or macOS server with SSH access.
+- A domain name pointed at your server's IP address (for TLS).
+
+## Set up and run the application
+
+<Steps>
+  <Step title="Clone the repository and install dependencies">
+    Clone the repository to your server and install the Node.js dependencies.
+
+    ```bash
+    git clone https://github.com/Omanaite/Agitprop.git
+    cd Agitprop
+    npm install
+    ```
+  </Step>
+
+  <Step title="Create .env.local with your environment variables">
+    Copy the example environment file and fill in your values.
+
+    ```bash
+    cp .env.example .env.local
+    ```
+
+    Open `.env.local` in an editor and set the following variables.
+
+    **Required:**
+
+    ```bash
+    NEXT_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+    NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+    SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+    ```
+
+    **Optional — email notifications:**
+
+    ```bash
+    RESEND_API_KEY=re_your_api_key
+    RESEND_FROM_EMAIL=hello@yourdomain.com
+    RESEND_TO_EMAIL=studio@akemi.tattoo
+    ```
+
+    **Optional — Stripe card payments:**
+
+    ```bash
+    STRIPE_SECRET_KEY=sk_live_or_test_key
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_or_test_key
+    ```
+
+    **Optional — PayPal payments:**
+
+    ```bash
+    PAYPAL_CLIENT_ID=your-client-id
+    PAYPAL_CLIENT_SECRET=your-client-secret
+    PAYPAL_ENV=sandbox
+    ```
+
+    Set `PAYPAL_ENV` to `live` when you are ready to accept real payments.
+
+    <Note>
+      `SUPABASE_SERVICE_ROLE_KEY` grants full database access, bypassing Row Level Security. Keep this value in `.env.local` and never expose it to the browser. Next.js automatically excludes variables without the `NEXT_PUBLIC_` prefix from client bundles.
+    </Note>
+  </Step>
+
+  <Step title="Build the application">
+    Compile the production build. This step outputs the optimised server and static assets to `.next/`.
+
+    ```bash
+    npm run build
+    ```
+
+    The build reads environment variables from `.env.local` at build time for any `NEXT_PUBLIC_` values that get inlined into the client bundle. Make sure `.env.local` is populated before you run this command.
+  </Step>
+
+  <Step title="Start the production server">
+    Start Next.js in production mode. The server listens on port 3000 by default.
+
+    ```bash
+    npm start
+    ```
+
+    You can change the port by setting the `PORT` environment variable:
+
+    ```bash
+    PORT=8080 npm start
+    ```
+
+    Confirm the server is running by visiting `http://localhost:3000` from the server itself, or by checking that port 3000 is accepting connections:
+
+    ```bash
+    curl -I http://localhost:3000
+    ```
+  </Step>
+
+  <Step title="Configure a reverse proxy">
+    Put nginx or Caddy in front of the Node.js process to handle TLS termination and serve traffic on ports 80 and 443.
+
+    **nginx example:**
+
+    Install nginx (`apt install nginx` on Debian/Ubuntu) and create a server block for your domain.
+
+    ```nginx
+    server {
+        listen 80;
+        server_name yourdomain.com www.yourdomain.com;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name yourdomain.com www.yourdomain.com;
+
+        ssl_certificate     /etc/letsencrypt/live/yourdomain.com/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/yourdomain.com/privkey.pem;
+
+        location / {
+            proxy_pass         http://localhost:3000;
+            proxy_http_version 1.1;
+            proxy_set_header   Upgrade $http_upgrade;
+            proxy_set_header   Connection 'upgrade';
+            proxy_set_header   Host $host;
+            proxy_set_header   X-Real-IP $remote_addr;
+            proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header   X-Forwarded-Proto $scheme;
+            proxy_cache_bypass $http_upgrade;
+        }
+    }
+    ```
+
+    Obtain a free TLS certificate with Certbot:
+
+    ```bash
+    certbot --nginx -d yourdomain.com -d www.yourdomain.com
+    ```
+
+    **Caddy alternative:**
+
+    If you prefer Caddy, its `Caddyfile` is simpler — Caddy handles TLS automatically:
+
+    ```
+    yourdomain.com {
+        reverse_proxy localhost:3000
+    }
+    ```
+  </Step>
+</Steps>
+
+## Keep the process running with PM2
+
+When you close your SSH session, `npm start` stops. Use PM2 to keep the server running in the background and restart it automatically after a reboot.
+
+Install PM2 globally:
+
+```bash
+npm install -g pm2
+```
+
+Start the application under PM2:
+
+```bash
+pm2 start npm --name "akemi-tattoo" -- start
+```
+
+Save the process list and configure PM2 to start on boot:
+
+```bash
+pm2 save
+pm2 startup
+```
+
+Run the command that `pm2 startup` prints (it requires `sudo`). From that point forward, PM2 restarts the application automatically after a server reboot.
+
+Useful PM2 commands:
+
+```bash
+pm2 status               # check process status
+pm2 logs akemi-tattoo    # stream application logs
+pm2 restart akemi-tattoo # restart after a redeploy
+pm2 stop akemi-tattoo    # stop the process
+```
+
+## Environment variables on production servers
+
+<Warning>
+  On a long-lived server, do not rely solely on `.env.local` for production secrets. The file is easy to accidentally overwrite during a `git pull`. Instead, set sensitive variables — especially `SUPABASE_SERVICE_ROLE_KEY`, `STRIPE_SECRET_KEY`, and `PAYPAL_CLIENT_SECRET` — directly in your OS environment or in your PM2 ecosystem config, and reserve `.env.local` for non-secret values.
+</Warning>
+
+To pass variables through PM2, create an `ecosystem.config.js` file:
+
+```javascript
+module.exports = {
+  apps: [
+    {
+      name: "akemi-tattoo",
+      script: "npm",
+      args: "start",
+      env: {
+        NODE_ENV: "production",
+        PORT: 3000,
+      },
+    },
+  ],
+};
+```
+
+Then start with:
+
+```bash
+pm2 start ecosystem.config.js
+```
+
+Add the secret values to this file or load them from a secrets manager — just make sure `ecosystem.config.js` is listed in `.gitignore` if it contains credentials.

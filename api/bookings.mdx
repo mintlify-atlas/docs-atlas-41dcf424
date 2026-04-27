@@ -1,0 +1,98 @@
+---
+title: "POST /api/bookings — create a booking request"
+description: "POST /api/bookings — validates a booking request with Zod, inserts it into the Supabase bookings table, and optionally sends an email notification via Resend."
+---
+
+Use this endpoint to submit a tattoo booking request. The server validates the payload with Zod, writes a row to the `bookings` table in Supabase with a `pending` status, and — if `RESEND_API_KEY` is set — sends a notification email to the studio address.
+
+## Request
+
+**Method:** `POST`  
+**Path:** `/api/bookings`  
+**Content-Type:** `application/json`
+
+### Body parameters
+
+<ParamField body="name" type="string" required>
+  Full name of the person making the booking. Minimum 2 characters.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  Email address for follow-up correspondence. Must be a valid email format.
+</ParamField>
+
+<ParamField body="preferredDate" type="string" required>
+  Preferred session date, supplied as a date string (e.g. `"2026-09-15"`). Minimum 4 characters.
+</ParamField>
+
+<ParamField body="placement" type="string" required>
+  Body placement and size of the tattoo (e.g. `"left forearm, palm-sized"`). Minimum 2 characters.
+</ParamField>
+
+<ParamField body="description" type="string" required>
+  Description of the tattoo concept. Minimum 10 characters.
+</ParamField>
+
+## Response
+
+### Success — `200 OK`
+
+<ResponseField name="ok" type="boolean" required>
+  Always `true` when the booking was saved successfully.
+</ResponseField>
+
+```json
+{ "ok": true }
+```
+
+### Error responses
+
+| Status | Condition |
+|--------|-----------|
+| `400`  | Payload failed Zod validation — missing required fields or constraint violations. |
+| `500`  | Supabase `insert` returned an error. |
+| `503`  | `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is not set. |
+
+<Note>
+  If `RESEND_API_KEY` is not set, the email notification step is silently skipped. The booking is still saved to Supabase and the endpoint returns `{ ok: true }`.
+</Note>
+
+## Examples
+
+<CodeGroup>
+
+```bash cURL
+curl --request POST \
+  --url https://your-domain.com/api/bookings \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "name": "Mira Tanaka",
+    "email": "mira@example.com",
+    "preferredDate": "2026-09-15",
+    "placement": "left forearm, palm-sized",
+    "description": "Traditional Japanese koi fish in black and grey"
+  }'
+```
+
+```typescript TypeScript
+import type { BookingRequest } from "@/types";
+
+const body: BookingRequest = {
+  name: "Mira Tanaka",
+  email: "mira@example.com",
+  preferredDate: "2026-09-15",
+  placement: "left forearm, palm-sized",
+  description: "Traditional Japanese koi fish in black and grey",
+};
+
+const res = await fetch("/api/bookings", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify(body),
+});
+
+const data = await res.json();
+// { ok: true }
+```
+
+</CodeGroup>

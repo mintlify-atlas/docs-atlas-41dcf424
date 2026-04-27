@@ -1,0 +1,64 @@
+---
+title: "Akemi Tattoo: what it is and how it's built"
+description: "Akemi Tattoo is a brutalist portfolio and booking platform for a Berlin-based tattoo artist, built with Next.js, Supabase, Stripe, PayPal, and Resend."
+---
+
+Akemi Tattoo is a full-stack web platform that serves two purposes: it presents a tattoo artist's portfolio to the public, and it handles session booking with optional payment deposits. The site is intentionally minimal — no gradients, no rounded corners, no decorative softness. Every design decision reinforces the brutalist aesthetic: hard black-and-white contrast, monospaced type, and a noise overlay that sits at 3% opacity over the entire page.
+
+## What the platform does
+
+<CardGroup cols={2}>
+  <Card title="Portfolio gallery" icon="images">
+    Displays tattoo work fetched from a Supabase `tattoos` table. Falls back to
+    static data when Supabase credentials are absent, so the gallery works
+    immediately after cloning.
+  </Card>
+  <Card title="Session booking" icon="calendar">
+    Accepts booking requests through a validated form. Submissions are written
+    to a Supabase `bookings` table using the server-side service role key.
+  </Card>
+  <Card title="Payment deposits" icon="credit-card">
+    Integrates Stripe (card payments) and PayPal side-by-side. Both payment
+    flows are wired up and ready — they activate when you supply live
+    credentials.
+  </Card>
+  <Card title="Email notifications" icon="envelope">
+    Sends booking confirmation emails via Resend. Configure a sender address, a
+    recipient address, and an API key to enable automatic notifications on every
+    new booking.
+  </Card>
+</CardGroup>
+
+## Tech stack
+
+The platform is built on **Next.js 16** with the App Router and **React 19**. Data persistence runs on **Supabase** (PostgreSQL with Row Level Security). Payments use **Stripe** and the **PayPal Server SDK**. Email delivery uses **Resend**. Form validation uses **Zod**. Animations use **Framer Motion**. Styles are written in **Tailwind CSS v4**.
+
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 16.1.6 (App Router) |
+| UI runtime | React 19 |
+| Database | Supabase (PostgreSQL + RLS) |
+| Card payments | Stripe 20 |
+| PayPal payments | @paypal/paypal-server-sdk 2 |
+| Email | Resend 6 |
+| Validation | Zod 4 |
+| Animation | Framer Motion 12 |
+| Styles | Tailwind CSS v4 |
+
+## Design philosophy
+
+The brutalist spec lives in `app/globals.css`. A few rules govern every component:
+
+- **Hard borders** — the `.hard-border` utility applies a solid 2px black border with zero radius everywhere edges appear.
+- **No color** — the palette is `#000000`, `#ffffff`, and a single off-white `#f2f2f2`. No accent colors.
+- **Monospaced body type** — body text uses JetBrains Mono or Space Mono. Headings use Druk Wide or Founders Grotesk Condensed.
+- **Noise overlay** — a fixed `<NoiseOverlay>` component renders an SVG fractal noise pattern at 3% opacity with `mix-blend-mode: multiply` over the entire page.
+- **Snap transitions** — interactive states use `transition: all 160ms steps(2, jump-none)` instead of eased curves.
+- **Grayscale images** — all tattoo images receive `filter: grayscale(100%) contrast(110%)` via the `.tattoo-image` CSS class.
+
+## Get started
+
+<Card title="Quickstart" icon="rocket" href="/quickstart">
+  Clone the repo, configure your environment variables, and have the site
+  running locally in five steps.
+</Card>

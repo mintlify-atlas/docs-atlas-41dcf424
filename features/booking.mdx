@@ -1,0 +1,91 @@
+---
+title: "Accept and manage session booking requests"
+description: "The booking form collects client details, validates them with Zod, persists them in Supabase, and optionally sends an email notification via Resend."
+---
+
+The booking feature lets visitors request a tattoo session by submitting their name, email, preferred date, placement details, and a description of the piece they want. Submissions are validated server-side with Zod, stored in Supabase with a `pending` status, and optionally forwarded to the studio via a Resend notification email.
+
+<Note>
+  The booking API route requires Supabase to be configured. If `NEXT_PUBLIC_SUPABASE_URL` or `SUPABASE_SERVICE_ROLE_KEY` is missing, the route returns a `503` response and no booking is saved.
+</Note>
+
+## Form fields
+
+The `BookingForm` component (`components/BookingForm.tsx`) renders the following fields, all of which are required:
+
+| Field | Input type | Description |
+|---|---|---|
+| `name` | text | Client's full name |
+| `email` | email | Contact email address |
+| `preferredDate` | date | Requested session date |
+| `placement` | text | Body placement and approximate size |
+| `description` | textarea | Description of the desired piece |
+
+## Client-side state
+
+The form manages a four-state machine using React `useState`:
+
+| State | UI behaviour |
+|---|---|
+| `idle` | Submit button reads "Request Session" |
+| `submitting` | Submit button is disabled and reads "Submitting..." |
+| `success` | Form resets; message reads "Booking request sent. We will reply within 48h." |
+| `error` | Error message from the API response (or a generic fallback) is displayed |
+
+## Server-side validation
+
+The API route at `app/api/bookings/route.ts` parses the request body with `bookingSchema` from `lib/validators.ts`. If validation fails, Zod throws and the route returns a `400` response with `{ message: "Invalid booking payload." }`.
+
+```typescript
+export const bookingSchema = z.object({
+  name: z.string().min(2),
+  email: z.string().email(),
+  preferredDate: z.string().min(4),
+  placement: z.string().min(2),
+  description: z.string().min(10),
+});
+```
+
+## Booking flow
+
+<Steps>
+  <Step title="Visitor submits the form">
+    The `BookingForm` component serialises the form fields into JSON and sends a `POST` request to `/api/bookings`. The form enters `submitting` state and the submit button is disabled.
+  </Step>
+  <Step title="Server validates the payload">
+    The route parses the request body with `bookingSchema`. A payload that fails validation returns immediately with a `400` status and no database write occurs.
+  </Step>
+  <Step title="Booking is inserted into Supabase">
+    A valid payload is inserted into the `bookings` table using the service-role Supabase client. The `status` column is hard-coded to `"pending"` on every insert.
+
+    ```typescript
+    await client.from("bookings").insert({
+      name: payload.name,
+      email: payload.email,
+      preferred_date: payload.preferredDate,
+      placement: payload.placement,
+      description: payload.description,
+      status: "pending",
+    });
+    ```
+  </Step>
+  <Step title="Email notification is sent (optional)">
+    If `RESEND_API_KEY` is present in the environment, the route calls `sendNotificationEmail()` to deliver a notification to the address set in `RESEND_TO_EMAIL` (defaults to `studio@akemi.tattoo`). The email includes the client's name and preferred date.
+  </Step>
+  <Step title="Client receives confirmation">
+    On a `200` response the form resets and displays the success message. On any non-`200` response the error message from the API body is shown.
+  </Step>
+</Steps>
+
+## Managing bookings
+
+You can view and update submitted bookings directly in the Supabase **Table Editor** under the `bookings` table. Change the `status` column from `pending` to `confirmed` or `rejected` as you process each request. There is no admin UI in the application itself.
+
+## Environment variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes | Your Supabase project URL |
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes | Service-role key for server-side writes |
+| `RESEND_API_KEY` | No | Enables email notifications via Resend |
+| `RESEND_TO_EMAIL` | No | Recipient address for notifications (defaults to `studio@akemi.tattoo`) |
